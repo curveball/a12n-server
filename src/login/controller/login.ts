@@ -80,12 +80,17 @@ class LoginController extends Controller {
     try {
       await services.user.validateUserCredentials(user, ctx.request.body.password, log);
     } catch (err) {
+      console.log(err);
       if (err instanceof IncorrectPassword || err instanceof TooManyLoginAttemptsError) {
         return this.redirectToLogin(ctx, '', err.message);
       } else {
         throw err;
       }
     }
+    if (await this.shouldMfaRedirect(ctx, user)) {
+      return;
+    }
+
 
     // MFA must only happen after the password was validated. The MFA step
     // completes the login on its own, so redirecting earlier would let users

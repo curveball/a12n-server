@@ -1,6 +1,15 @@
 Changelog
 =========
 
+0.32.1 (????-??-??)
+-------------------
+
+* #568: The `authorization_challenge` endpoint now rejects credentials for
+  auth factors the user doesn't have set up (for example a `totp_code` for a
+  user without TOTP) with an `unexpected_credentials` error, instead of
+  silently ignoring them.
+
+
 0.32.0 (2026-09-29)
 -------------------
 

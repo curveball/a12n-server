@@ -27,7 +27,9 @@ type ChallengeErrorCode =
   // Email verification expired and the user must enter a OTP to continue
   | 'email_verification_code_invalid'
   // User tried to log in with an incorrect password one too many times.
-  | 'too_many_failed_login_attempts';
+  | 'too_many_failed_login_attempts'
+  // Credentials were provided for an auth factor the user doesn't have set up.
+  | 'unexpected_credentials';
 
 type ExtraParams = {
   censored_email?: string;

@@ -106,6 +106,13 @@ export async function challenge(client: AppClient, session: LoginSession, parame
 
     }
 
+    assertNoUnexpectedCredentials(
+      await getChallengesForPrincipal(principal, identity, log, parameters.remote_addr!, true),
+      challenges,
+      session,
+      parameters,
+    );
+
     for(const challenge of challenges) {
       if (session.challengesCompleted.includes(challenge.authFactor)) {
         // This challenge has already been checked previously.
@@ -266,9 +273,34 @@ async function initChallengeContext(session: LoginSession, parameters: Challenge
 }
 
 /**
- * Returns the full list of login challenges the user has setup up.
+ * Throws an error if the request contains a response for an auth factor
+ * the user doesn't have set up.
+ *
+ * Factors that were already completed earlier in the session are allowed,
+ * so clients may safely re-submit them.
  */
-async function getChallengesForPrincipal(principal: User, identity: PrincipalIdentity,log: UserEventLogger, ip: string): Promise<AbstractLoginChallenge<unknown>[]> {
+export function assertNoUnexpectedCredentials(allChallenges: AbstractLoginChallenge<unknown>[], userChallenges: AbstractLoginChallenge<unknown>[], session: LoginSession, parameters: ChallengeRequest): void {
+
+  for(const challenge of allChallenges) {
+    if (!challenge.parametersContainsResponse(parameters)) continue;
+    if (session.challengesCompleted.includes(challenge.authFactor)) continue;
+    if (userChallenges.some(userChallenge => userChallenge.authFactor === challenge.authFactor)) continue;
+
+    throw new A12nLoginChallengeError(
+      `A response for the "${challenge.authFactor}" challenge was provided, but this user does not have this auth factor set up`,
+      'unexpected_credentials',
+    );
+  }
+
+}
+
+/**
+ * Returns the full list of login challenges the user has setup up.
+ *
+ * If includeAll is true, every supported challenge is returned, including
+ * those the user doesn't have set up.
+ */
+async function getChallengesForPrincipal(principal: User, identity: PrincipalIdentity,log: UserEventLogger, ip: string, includeAll = false): Promise<AbstractLoginChallenge<unknown>[]> {
 
   const challenges = [
     new LoginChallengePassword(principal, identity, log, ip),
@@ -276,6 +308,8 @@ async function getChallengesForPrincipal(principal: User, identity: PrincipalIde
     new LoginChallengeTotp(principal, identity, log, ip),
     new LoginChallengeEmailOtp(principal, identity, log, ip),
   ];
+
+  if (includeAll) return challenges;
 
   const result = [];
   for(const challenge of challenges) {
